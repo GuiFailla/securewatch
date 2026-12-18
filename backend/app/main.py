@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 from typing import List, Optional
 
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import modelos
 from app.banco import Base, engine, get_db
+from app.ia import explicar_alerta
 from app.parser import parsear_linha
 from app.regras import analisar
 from app.schemas import AlertaSaida
@@ -58,6 +60,21 @@ def listar_alertas(
     if ip:
         consulta = consulta.filter(modelos.Alerta.ip == ip)
     return consulta.order_by(modelos.Alerta.inicio.desc()).all()
+
+
+@app.post("/alertas/{alerta_id}/explicar")
+def explicar(alerta_id: int, db: Session = Depends(get_db)):
+    alerta = db.get(modelos.Alerta, alerta_id)
+    if not alerta:
+        raise HTTPException(status_code=404, detail="Alerta não encontrado")
+    if alerta.explicacao_ia:
+        salva = json.loads(alerta.explicacao_ia)
+        if salva.get("fonte") == "ia":
+            return salva  # explicação da IA já salva: não chama de novo
+    explicacao = explicar_alerta(alerta)
+    alerta.explicacao_ia = json.dumps(explicacao, ensure_ascii=False)
+    db.commit()
+    return explicacao
 
 
 @app.get("/resumo")

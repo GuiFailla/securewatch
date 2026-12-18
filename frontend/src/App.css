@@ -147,3 +147,17 @@ th {
   color: var(--suave);
   padding: 16px 0;
 }
+
+.explicacao {
+  background: #0f172a;
+  line-height: 1.5;
+}
+
+.explicacao p {
+  margin: 4px 0 8px;
+}
+
+.fonte {
+  color: var(--suave);
+  font-size: 0.8rem;
+}

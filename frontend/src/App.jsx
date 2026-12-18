@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -43,6 +43,8 @@ function App() {
   const [arquivo, setArquivo] = useState(null);
   const [carregando, setCarregando] = useState(false);
   const [mensagem, setMensagem] = useState("");
+  const [aberto, setAberto] = useState(null);
+  const [explicando, setExplicando] = useState(null);
 
   async function carregarDados() {
     try {
@@ -82,7 +84,23 @@ function App() {
   async function limpar() {
     await fetch(`${API}/alertas`, { method: "DELETE" });
     setMensagem("Alertas apagados.");
+    setAberto(null);
     await carregarDados();
+  }
+
+  async function explicar(id) {
+    setExplicando(id);
+    setMensagem("");
+    try {
+      const res = await fetch(`${API}/alertas/${id}/explicar`, { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.detail || "Erro ao gerar a explicação");
+      await carregarDados();
+      setAberto(id);
+    } catch (e) {
+      setMensagem(e.message);
+    }
+    setExplicando(null);
   }
 
   // Dados dos gráficos
@@ -198,22 +216,73 @@ function App() {
                   <th>Eventos</th>
                   <th>Período</th>
                   <th>Descrição</th>
+                  <th>Análise</th>
                 </tr>
               </thead>
               <tbody>
                 {visiveis.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <span className={`badge ${a.gravidade}`}>{a.gravidade}</span>
-                    </td>
-                    <td>{NOMES_TIPO[a.tipo] || a.tipo}</td>
-                    <td>{a.ip}</td>
-                    <td>{a.quantidade}</td>
-                    <td>
-                      {formatarHora(a.inicio)} → {formatarHora(a.fim)}
-                    </td>
-                    <td>{a.descricao}</td>
-                  </tr>
+                  <Fragment key={a.id}>
+                    <tr>
+                      <td>
+                        <span className={`badge ${a.gravidade}`}>{a.gravidade}</span>
+                      </td>
+                      <td>{NOMES_TIPO[a.tipo] || a.tipo}</td>
+                      <td>{a.ip}</td>
+                      <td>{a.quantidade}</td>
+                      <td>
+                        {formatarHora(a.inicio)} → {formatarHora(a.fim)}
+                      </td>
+                      <td>{a.descricao}</td>
+                      <td>
+                        {a.explicacao_ia ? (
+                          <button
+                            className="secundario"
+                            onClick={() => setAberto(aberto === a.id ? null : a.id)}
+                          >
+                            {aberto === a.id ? "Ocultar" : "Ver análise"}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => explicar(a.id)}
+                            disabled={explicando === a.id}
+                          >
+                            {explicando === a.id ? "Analisando..." : "Explicar"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {aberto === a.id && a.explicacao_ia && (
+                      <tr>
+                        <td colSpan={7} className="explicacao">
+                          <p className="fonte">
+                            {a.explicacao_ia.fonte === "ia"
+                              ? "🤖 Gerado pela IA (Claude)"
+                              : "📋 Explicação padrão (IA indisponível no momento)"}
+                          </p>
+                          <p>
+                            <strong>O que aconteceu:</strong> {a.explicacao_ia.explicacao}
+                          </p>
+                          <p>
+                            <strong>Impacto possível:</strong> {a.explicacao_ia.impacto}
+                          </p>
+                          <strong>O que fazer:</strong>
+                          <ul>
+                            {(a.explicacao_ia.recomendacoes || []).map((r, i) => (
+                              <li key={i}>{r}</li>
+                            ))}
+                          </ul>
+                          {a.explicacao_ia.fonte !== "ia" && (
+                            <button
+                              onClick={() => explicar(a.id)}
+                              disabled={explicando === a.id}
+                            >
+                              {explicando === a.id ? "Analisando..." : "Tentar com IA"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

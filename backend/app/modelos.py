@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Integer, String
+from sqlalchemy import Column, DateTime, Integer, String, Text
 
 from app.banco import Base
 
@@ -17,3 +17,4 @@ class Alerta(Base):
     inicio = Column(DateTime)
     fim = Column(DateTime)
     criado_em = Column(DateTime, default=datetime.now)
+    explicacao_ia = Column(Text, nullable=True)
